@@ -124,7 +124,8 @@ class SettingsRepository(private val context: Context) {
     )
 
     private companion object {
-        const val CURRENT_PROMPT_VERSION = 2
+        /** Bump when the reply shape the prompt asks for changes. */
+        const val CURRENT_PROMPT_VERSION = 3
     }
 
     private object Keys {
