@@ -46,11 +46,13 @@ class SettingsRepository(private val context: Context) {
     /**
      * Runs once on the first launch of 2.x.
      *
-     * Version 1 stored the language it spoke ("en-US") and the model it used
-     * ("gemini-3.8-flash"). Both are wrong for a Bengali voice assistant: the
-     * English voice reads Bengali replies as gibberish, and the big flash model
-     * takes half a minute per command. The redesign moves both to their new
-     * defaults exactly once, then respects whatever the user picks afterwards.
+     * Version 1 stored the language it spoke ("en-US"), the model it used
+     * ("gemini-3.8-flash") and a prompt that asked for {"response", "command"}.
+     * All three are wrong for the new assistant: the English voice reads
+     * Bengali replies as gibberish, the big flash model takes half a minute per
+     * command, and the old reply shape never reaches an action. The redesign
+     * moves them to their new defaults exactly once, then respects whatever the
+     * user picks afterwards.
      */
     suspend fun migrateV2() {
         context.settingsStore.edit { prefs ->
@@ -60,6 +62,10 @@ class SettingsRepository(private val context: Context) {
             }
             if (prefs[Keys.GEMINI_MODEL] in SLOW_GEMINI) {
                 prefs[Keys.GEMINI_MODEL] = LlmProvider.GEMINI.defaultModel
+            }
+            val storedPrompt = prefs[Keys.SYSTEM_PROMPT]
+            if (storedPrompt != null && !storedPrompt.contains("\"action\"")) {
+                prefs[Keys.SYSTEM_PROMPT] = Defaults.SYSTEM_PROMPT
             }
             prefs[Keys.MIGRATED_V2] = true
         }

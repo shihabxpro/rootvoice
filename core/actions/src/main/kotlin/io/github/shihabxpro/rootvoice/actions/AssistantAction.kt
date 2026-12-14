@@ -49,7 +49,7 @@ object ActionParser {
             runCatching { Json.parseToJsonElement(candidate).jsonObject }.getOrNull()
         } ?: return AssistantReply(prose(text), null)
 
-        val say = sequenceOf("say", "reply", "text")
+        val say = sequenceOf("say", "reply", "text", "response", "message")
             .mapNotNull { root[it]?.jsonPrimitive?.contentOrNull }
             .firstOrNull { it.isNotBlank() }
             ?.trim()
