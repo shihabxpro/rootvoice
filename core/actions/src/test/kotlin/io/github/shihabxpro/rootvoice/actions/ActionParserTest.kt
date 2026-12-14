@@ -53,4 +53,15 @@ class ActionParserTest {
         val reply = ActionParser.parse("""{"say":"ব্যাক","action":{"name":"back"}}""")
         assertEquals("back", reply.action?.name)
     }
+
+    @Test
+    fun `the old response key is still spoken`() {
+        // A stored 1.x prompt can still make the model answer in the old shape;
+        // that should at least read well instead of reciting braces.
+        val reply = ActionParser.parse(
+            """{"response":"টর্চ জ্বালানোর কমান্ড দিচ্ছি","command":"svc torch on"}""",
+        )
+        assertEquals("টর্চ জ্বালানোর কমান্ড দিচ্ছি", reply.say)
+        assertNull(reply.action)
+    }
 }

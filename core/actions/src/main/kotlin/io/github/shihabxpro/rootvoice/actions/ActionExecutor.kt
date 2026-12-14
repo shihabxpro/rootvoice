@@ -219,16 +219,11 @@ class ActionExecutor(
             if (label != null) putExtra(AlarmClock.EXTRA_MESSAGE, label)
         }
         val time = "%02d:%02d".format(hour, minute)
+        // No undo: deleting an alarm needs its id, which this intent never
+        // returns, so offering "ফিরিয়ে দাও" here would be a lie.
         return launchIntent(
             intent,
             receipt = "অ্যালার্ম ${time}-এ দিয়েছি",
-            undoLabel = "ক্লক খোলাও",
-            undo = {
-                launchIntent(
-                    Intent(AlarmClock.ACTION_SHOW_ALARMS),
-                    receipt = "ক্লক খুলেছি",
-                )
-            },
         )
     }
 
@@ -351,7 +346,13 @@ class ActionExecutor(
 
     private fun call(raw: String): ActionResult {
         val number = asciiDigits(raw).filter { it.isDigit() || it == '+' }
-        if (number.length < 3) return ActionResult(false, "নম্বরটা ঠিকভাবে বলো")
+        if (number.length < 3) {
+            return ActionResult(
+                false,
+                "নম্বরটা পাইনি",
+                detail = "নাম ধরে কল করতে পারি না, নম্বরটা বলো — যেমন “০১৭…-এ কল দাও”।",
+            )
+        }
         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
         return launchIntent(intent, receipt = "ডায়ালার খুলেছি: $number")
     }
@@ -411,6 +412,10 @@ class ActionExecutor(
             "ইনস্টাগ্রাম" to "instagram",
             "টেলিগ্রাম" to "telegram",
             "মেসেঞ্জার" to "messenger",
+            "ইমো" to "imo",
+            "ইমু" to "imo",
+            "টিকটক" to "tiktok",
+            "ভাইবার" to "viber",
             "ফেসবুক" to "facebook",
             "ইউটিউব" to "youtube",
             "জিমেইল" to "gmail",

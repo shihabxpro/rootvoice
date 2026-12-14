@@ -61,7 +61,7 @@ object Defaults {
         - torch: {"on": true}
         - volume: {"level": 40} অথবা {"direction": "up|down|mute|unmute"}
         - media: {"command": "play|pause|next|previous"}
-        - call: {"number": "+8801..."}
+        - call: {"number": "+8801..."}  (শুধু নম্বর দিয়ে ডায়ালার খোলে; নাম ধরে কল করা যায় না, কন্টাক্ট পড়া হয় না)
         - open_url: {"url": "https://..."}
         - settings_page: {"page": "wifi|bluetooth|display|sound|battery|apps|location|data|airplane|nfc|accessibility|tts"}
         - type_text: {"text": "..."}  (কীবোর্ডের ফোকাস করা ঘরে লেখে)
