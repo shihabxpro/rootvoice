@@ -51,7 +51,6 @@ object Archives {
                         target.parentFile?.mkdirs()
                         target.outputStream().use { output -> tar.copyTo(output, 128 * 1024) }
                     }
-                    tar.closeEntry()
                     entry = tar.nextEntry
                 }
             }
