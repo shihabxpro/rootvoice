@@ -260,17 +260,18 @@ class AssistantEngine(
 
             var receipt: ReceiptUi? = null
             var spoken = parsed.say
+            val action = parsed.action
 
             when {
-                parsed.action == null -> Unit
+                action == null -> Unit
 
-                parsed.action.name == "shell" -> {
-                    prepareShell(parsed.action, settings)
+                action.name == "shell" -> {
+                    prepareShell(action, settings)
                     spoken = parsed.say.ifBlank { "কমান্ডটা চালানোর আগে অনুমতি দাও।" }
                 }
 
                 else -> {
-                    val result = executor.execute(parsed.action)
+                    val result = executor.execute(action)
                     receipt = publish(result)
                     if (parsed.say.isBlank()) spoken = result.receipt
                 }
@@ -304,9 +305,10 @@ class AssistantEngine(
 
     private fun publish(result: ActionResult): ReceiptUi {
         val id = ++receiptId
-        val undoLabel = result.undoLabel?.takeIf { result.undo != null }
-        if (undoLabel != null && result.undo != null) {
-            undoActions[id] = result.undo
+        val undo = result.undo
+        val undoLabel = result.undoLabel?.takeIf { undo != null }
+        if (undoLabel != null && undo != null) {
+            undoActions[id] = undo
         }
         return ReceiptUi(
             id = id,
