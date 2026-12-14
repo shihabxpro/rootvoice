@@ -1,0 +1,89 @@
+package io.github.shihabxpro.rootvoice.llm
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * Groq exposes an OpenAI-compatible chat completions endpoint, so this client
+ * is also the template for any other OpenAI-shaped provider.
+ */
+class GroqClient(
+    private val apiKey: String,
+    private val model: String,
+    private val http: OkHttpClient,
+) : LlmClient {
+
+    override val label: String = "Groq · $model"
+
+    override suspend fun complete(
+        messages: List<ChatMessage>,
+        systemPrompt: String,
+    ): String = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) throw LlmException("Groq API কী সেট করা নেই")
+
+        val body = buildJsonObject {
+            put("model", model)
+            put("temperature", 0.4)
+            put("max_tokens", 2048)
+            putJsonArray("messages") {
+                addJsonObject {
+                    put("role", "system")
+                    put("content", systemPrompt)
+                }
+                messages.forEach { message ->
+                    addJsonObject {
+                        put("role", message.role.wire)
+                        put("content", message.content)
+                    }
+                }
+            }
+        }.toString()
+
+        val request = Request.Builder()
+            .url("https://api.groq.com/openai/v1/chat/completions")
+            .addHeader("Authorization", "Bearer $apiKey")
+            .addHeader("Accept", "application/json")
+            .post(body.toRequestBody(JSON))
+            .build()
+
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw LlmException("Groq ${response.code}: ${readError(raw)}")
+            }
+            val root = runCatching { Json.parseToJsonElement(raw).jsonObject }
+                .getOrElse { throw LlmException("Groq উত্তর পড়া যায়নি") }
+            val text = root["choices"]?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("message")?.jsonObject
+                ?.get("content")?.jsonPrimitive?.contentOrNull
+                ?.trim()
+            text?.takeIf { it.isNotEmpty() } ?: throw LlmException("Groq খালি উত্তর দিয়েছে")
+        }
+    }
+
+    private fun readError(raw: String): String {
+        if (raw.isBlank()) return "কোনো বিস্তারিত নেই"
+        val message = runCatching {
+            Json.parseToJsonElement(raw).jsonObject["error"]?.jsonObject
+                ?.get("message")?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+        return message ?: raw.take(240)
+    }
+
+    private companion object {
+        val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+}
