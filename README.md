@@ -54,6 +54,10 @@ CI (প্রস্তাবিত): `main`-এ পুশ করলেই `.gith
 `local.properties` লাগে না — AGP `ANDROID_HOME`/`ANDROID_SDK_ROOT` থেকেই SDK খুঁজে নেয়। যন্ত্রাংশ
 পিন করা: Gradle 8.11.1, AGP 8.7.3, Kotlin 2.0.21, compileSdk 35, minSdk 26।
 
+APK-তে শুধু `arm64-v8a` আর `armeabi-v7a` নেটিভ লাইব্রেরি রাখা হয় (sherpa-onnx, onnxruntime, vosk) —
+এতে ফাইল প্রায় ১০০ MB কমে। এমুলেটরে চালাতে চাইলে `app/build.gradle.kts`-এ `abiFilters`-এ
+`x86_64` যোগ করুন।
+
 ### sherpa-onnx কোথা থেকে আসে
 
 Maven Central-এ sherpa-onnx নেই; AAR শুধু GitHub রিলিজে আছে। তাই `settings.gradle.kts`-এ একটি
