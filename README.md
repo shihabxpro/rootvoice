@@ -54,6 +54,10 @@ CI (প্রস্তাবিত): `main`-এ পুশ করলেই `.gith
 `local.properties` লাগে না — AGP `ANDROID_HOME`/`ANDROID_SDK_ROOT` থেকেই SDK খুঁজে নেয়। যন্ত্রাংশ
 পিন করা: Gradle 8.11.1, AGP 8.7.3, Kotlin 2.0.21, compileSdk 35, minSdk 26।
 
+CI-তে বিল্ড হওয়া APK **AOSP-র ডেমো টেস্টকি** (`ci/testkey.pk8` + `ci/testkey.x509.pem`) দিয়ে
+সাইন করা হয়। কারণ AGP প্রতি রানারে নতুন ডিবাগ কী বানায় — তাতে প্রতিবার সিগনেচার বদলে
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE` হতো। এই কী প্রকাশ্য, তাই পার্শ্ব-ইনস্টলের জন্য ঠিক, Play-এর জন্য নয়।
+
 APK-তে শুধু `arm64-v8a` আর `armeabi-v7a` নেটিভ লাইব্রেরি রাখা হয় (sherpa-onnx, onnxruntime, vosk) —
 এতে ফাইল প্রায় ১০০ MB কমে। এমুলেটরে চালাতে চাইলে `app/build.gradle.kts`-এ `abiFilters`-এ
 `x86_64` যোগ করুন।

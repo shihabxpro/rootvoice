@@ -48,6 +48,22 @@ jobs:
       - name: Assemble
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      # AGP signs debug builds with a keystore it generates per runner, so every
+      # CI run produced a different signature and upgrades failed with
+      # INSTALL_FAILED_UPDATE_INCOMPATIBLE. Re-sign with the public AOSP demo
+      # key (ci/testkey.*) to keep one stable signature across runs. This key is
+      # public by design: fine for side-loading, never for Play.
+      - name: Sign with the stable demo key
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" sign \
+            --key ci/testkey.pk8 \
+            --cert ci/testkey.x509.pem \
+            --out app/build/outputs/apk/debug/signed.apk \
+            app/build/outputs/apk/debug/app-debug.apk
+          mv app/build/outputs/apk/debug/signed.apk app/build/outputs/apk/debug/app-debug.apk
+          "$BUILD_TOOLS/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
