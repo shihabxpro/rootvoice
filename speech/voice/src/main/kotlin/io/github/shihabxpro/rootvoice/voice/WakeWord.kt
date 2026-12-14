@@ -43,8 +43,10 @@ object WakeWord {
     )
 
     fun match(raw: String, wakeWord: String): Match {
-        val spoken = normalize(raw)
-        if (spoken.isEmpty()) return Match.None
+        // Compare on a lowercased copy but cut the command from the original
+        // string, so English app names keep their capitalisation.
+        val spoken = raw.lowercase().replace(Regex("[\\u200B-\\u200D]"), "")
+        if (spoken.isBlank()) return Match.None
 
         val custom = normalize(wakeWord)
         val variants = buildList {
@@ -57,7 +59,7 @@ object WakeWord {
         for (variant in variants) {
             val index = spoken.indexOf(variant)
             if (index < 0) continue
-            val rest = spoken.substring(index + variant.length)
+            val rest = raw.substring(index + variant.length)
                 .trim(' ', ',', '.', '।', '!', '?', '-', ':', ';')
             return if (rest.length >= 2) Match.Command(rest) else Match.OnlyWake
         }
