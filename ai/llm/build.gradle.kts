@@ -26,6 +26,8 @@ dependencies {
     api(project(":core:data"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.okhttp)
+    // api: LlmFactory.create() exposes OkHttpClient in its signature, so the
+    // type has to be visible to consumers (the app module) too.
+    api(libs.okhttp)
     testImplementation(libs.junit)
 }

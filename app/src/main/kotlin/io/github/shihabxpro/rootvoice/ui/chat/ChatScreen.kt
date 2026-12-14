@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FilledIconButton
@@ -44,11 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.shihabxpro.rootvoice.R
 import io.github.shihabxpro.rootvoice.root.CommandGuard
 import io.github.shihabxpro.rootvoice.root.RootState
 import io.github.shihabxpro.rootvoice.ui.common.Dot
@@ -526,7 +527,7 @@ private fun Composer(
 
             IconButton(onClick = onMicClick, modifier = Modifier.size(40.dp)) {
                 Icon(
-                    imageVector = Icons.Filled.Mic,
+                    painter = painterResource(R.drawable.ic_mic),
                     contentDescription = "মাইক",
                     tint = if (state.listening) Ink.Danger else Ink.Muted,
                     modifier = Modifier.size(20.dp),
