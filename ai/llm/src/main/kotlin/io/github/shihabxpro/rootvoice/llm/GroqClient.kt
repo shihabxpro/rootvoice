@@ -40,8 +40,9 @@ class GroqClient(
 
         val body = buildJsonObject {
             put("model", model)
-            put("temperature", 0.4)
-            put("max_tokens", 2048)
+            put("temperature", 0.3)
+            put("max_tokens", 1024)
+            putJsonObject("response_format") { put("type", "json_object") }
             putJsonArray("messages") {
                 addJsonObject {
                     put("role", "system")

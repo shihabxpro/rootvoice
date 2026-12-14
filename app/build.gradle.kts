@@ -12,18 +12,11 @@ android {
         applicationId = "io.github.shihabxpro.rootvoice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "2.0.0"
 
         vectorDrawables { useSupportLibrary = true }
         resourceConfigurations += listOf("bn", "en")
-
-        // sherpa-onnx + onnxruntime + vosk ship native code for four ABIs
-        // (~176 MB of .so files). Keep the two ARM ones that real phones use
-        // and drop x86/x86_64, which only emulators need.
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
     }
 
     buildTypes {
@@ -76,9 +69,9 @@ android {
 dependencies {
     implementation(project(":core:root"))
     implementation(project(":core:data"))
+    implementation(project(":core:actions"))
     implementation(project(":ai:llm"))
-    implementation(project(":speech:stt"))
-    implementation(project(":speech:tts"))
+    implementation(project(":speech:voice"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

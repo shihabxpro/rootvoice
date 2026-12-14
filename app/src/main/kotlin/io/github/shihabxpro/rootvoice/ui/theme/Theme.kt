@@ -1,66 +1,107 @@
 package io.github.shihabxpro.rootvoice.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Terminal-adjacent palette: near-black paper, one green signal, amber for risk. */
-object Ink {
-    val Background = Color(0xFF0E1113)
-    val Surface = Color(0xFF161A1D)
-    val SurfaceHigh = Color(0xFF1E2427)
-    val Line = Color(0xFF2A3236)
-    val Signal = Color(0xFF7BD88F)
-    val OnSignal = Color(0xFF06200E)
-    val Amber = Color(0xFFE8B24A)
-    val Danger = Color(0xFFE5636E)
-    val Text = Color(0xFFE6EAE8)
-    val Muted = Color(0xFF93A09B)
-    val Code = Color(0xFFBFE6C9)
-}
-
-private val RootVoiceScheme = darkColorScheme(
-    primary = Ink.Signal,
-    onPrimary = Ink.OnSignal,
-    secondary = Ink.Amber,
-    onSecondary = Color(0xFF1F1503),
-    background = Ink.Background,
-    onBackground = Ink.Text,
-    surface = Ink.Surface,
-    onSurface = Ink.Text,
-    surfaceVariant = Ink.SurfaceHigh,
-    onSurfaceVariant = Ink.Muted,
-    outline = Ink.Line,
-    outlineVariant = Ink.Line,
-    error = Ink.Danger,
-    onError = Color(0xFF200305),
+/**
+ * Material You: the phone's wallpaper palette on Android 12+, a calm green
+ * fallback elsewhere. No custom fonts — Bengali needs the system's own glyph
+ * coverage, and a wrong font is worse than the default one.
+ */
+private val FallbackLight = lightColorScheme(
+    primary = Color(0xFF2E6B5B),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFB2F0DC),
+    onPrimaryContainer = Color(0xFF00201A),
+    secondary = Color(0xFF4A635C),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCDE8E0),
+    onSecondaryContainer = Color(0xFF06201A),
+    tertiary = Color(0xFF7C5635),
+    onTertiary = Color.White,
+    background = Color(0xFFF6FBF7),
+    onBackground = Color(0xFF171D1A),
+    surface = Color(0xFFF6FBF7),
+    onSurface = Color(0xFF171D1A),
+    surfaceVariant = Color(0xFFDBE5DF),
+    onSurfaceVariant = Color(0xFF3F4944),
+    outline = Color(0xFF6F7973),
 )
 
-private val RootVoiceType = Typography(
-    displaySmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 28.sp, letterSpacing = (-0.5).sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 19.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
-    labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.2.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.4.sp),
+private val FallbackDark = darkColorScheme(
+    primary = Color(0xFF96D4C0),
+    onPrimary = Color(0xFF00382C),
+    primaryContainer = Color(0xFF14503F),
+    onPrimaryContainer = Color(0xFFB2F0DC),
+    secondary = Color(0xFFB1CCC3),
+    onSecondary = Color(0xFF1C3530),
+    secondaryContainer = Color(0xFF334B45),
+    onSecondaryContainer = Color(0xFFCDE8E0),
+    tertiary = Color(0xFFEDBD92),
+    onTertiary = Color(0xFF49290C),
+    background = Color(0xFF0F1512),
+    onBackground = Color(0xFFDEE4DF),
+    surface = Color(0xFF0F1512),
+    onSurface = Color(0xFFDEE4DF),
+    surfaceVariant = Color(0xFF3F4944),
+    onSurfaceVariant = Color(0xFFBFC9C3),
+    outline = Color(0xFF89938D),
 )
+
+private val Base = Typography()
+
+/** Bengali matras need more leading than the Latin defaults give them. */
+private val VoiceType = Base.copy(
+    displaySmall = Base.displaySmall.copy(
+        fontSize = 30.sp,
+        lineHeight = 42.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    headlineSmall = Base.headlineSmall.copy(
+        fontSize = 24.sp,
+        lineHeight = 36.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    titleLarge = Base.titleLarge.copy(fontSize = 21.sp, lineHeight = 30.sp),
+    titleMedium = Base.titleMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyLarge = Base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 26.sp),
+    bodyMedium = Base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 23.sp),
+    labelLarge = Base.labelLarge.copy(fontSize = 14.sp),
+)
+
+private val Shape = Shapes()
 
 @Composable
 fun RootVoiceTheme(
-    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+
+        darkTheme -> FallbackDark
+        else -> FallbackLight
+    }
     MaterialTheme(
-        colorScheme = RootVoiceScheme,
-        typography = RootVoiceType,
+        colorScheme = scheme,
+        typography = VoiceType,
+        shapes = Shape,
         content = content,
     )
 }

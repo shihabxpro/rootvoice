@@ -1,11 +1,15 @@
 package io.github.shihabxpro.rootvoice.data
 
-/** Which remote model provider answers the chat. */
-enum class LlmProvider(val wireName: String, val defaultModel: String) {
-    GROQ("groq", "llama-3.3-70b-versatile"),
-    // google retires flash models with ~6 months of notice; this is the model
-    // their 404 message currently points at.
-    GEMINI("gemini", "gemini-3.8-flash"),
+/** Which remote model provider answers a request. */
+enum class LlmProvider(
+    val wireName: String,
+    val defaultModel: String,
+    val label: String,
+) {
+    GROQ("groq", "llama-3.3-70b-versatile", "Groq"),
+    // Google retires flash models with a few months of notice; this is the
+    // model their 404 message currently points at.
+    GEMINI("gemini", "gemini-3.8-flash", "Gemini"),
     ;
 
     companion object {
@@ -14,41 +18,49 @@ enum class LlmProvider(val wireName: String, val defaultModel: String) {
     }
 }
 
-/** Where spoken replies come from. */
-enum class TtsEngineChoice(val wireName: String) {
-    AUTO("auto"),
-    ANDROID("android"),
-    PIPER("piper"),
+/** Language the assistant listens and speaks in. */
+enum class SpeechLanguage(val tag: String, val label: String) {
+    BANGLA("bn-BD", "বাংলা"),
+    ENGLISH("en-US", "English"),
     ;
 
     companion object {
-        fun fromWire(value: String?): TtsEngineChoice =
-            entries.firstOrNull { it.wireName == value } ?: AUTO
+        fun fromTag(value: String?): SpeechLanguage =
+            entries.firstOrNull { it.tag == value } ?: BANGLA
     }
 }
 
 object Defaults {
-    const val VOSK_MODEL_URL =
-        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
+    const val WAKE_WORD = "হেই রুট"
 
     val SYSTEM_PROMPT = """
-        তুমি "রুটভয়েস" — Android ফোনে চলা একটি সহকারী। ব্যবহারকারীর ডিভাইসে রুট (su) আছে,
-        তাই তুমি চাইলে শেল কমান্ড প্রস্তাব করতে পারো।
+        তুমি "রুটভয়েস" — একটি Android ভয়েস সহকারী। ব্যবহারকারী মুখে বলে, তুমি ফোন চালাও।
+
+        প্রতি উত্তরে ঠিক একটি JSON অবজেক্ট দাও, কোনো মার্কডাউন, ব্যাখ্যা বা কোড ফেন্স নয়:
+        {"say": "সংক্ষিপ্ত বাংলা বাক্য", "action": {"name": "...", "args": {...}}}
 
         নিয়ম:
-        - সব উত্তর বাংলায়, সংক্ষেপে এবং স্পষ্ট ভাষায়।
-        - ডিভাইসের বাস্তব তথ্য দরকার হলে ঠিক একটি fenced shell ব্লক দাও, যেমন:
+        - "say" ব্যবহারকারী শুনবেন: ১–২টি সহজ কথ্য বাক্য, ইমোজি বা তারকাচিহ্ন ছাড়া।
+        - "action" কাজ দরকার হলে একটি অবজেক্ট, না দরকার হলে null।
+        - আগে অনুমতি চেয়ো না; অ্যাপ নিজেই কাজ করে রসিদ দেখায়। তুমি শুধু বলো কী করছ।
+        - প্রশ্নের উত্তর জানা থাকলে সরাসরি "say"-এ দাও, action null রেখে।
+        - সময়, তারিখ, ব্যাটারি — নিচের ডিভাইস প্রসঙ্গ থেকে নাও, অনুমান করো না।
+        - উত্তর বাংলায় লেখো। সংখ্যা ইংরেজি অঙ্কে লেখা যায়, TTS ভালো পড়ে।
+        - ব্যবহারকারীর কথা অস্পষ্ট হলে কাজ না করে "say"-এ সংক্ষেপে ফিরে জিজ্ঞেস করো।
 
-        ```sh
-        free -h
-        ```
-
-        - ব্লকের আগে এক লাইনে বলো কমান্ডটি কী করবে। ব্লকের পরে অতিরিক্ত ব্যাখ্যা দরকার নেই।
-        - এক উত্তরেই একাধিক ব্লক দিও না; ব্যবহারকারীর ফলাফল দেখে পরের ধাপ ঠিক করো।
-        - কমান্ডের আউটপুট অনুমান করে বানিয়ে বোলো না। না চালানো হলে বলো যে ফলাফল এখনো পাওয়া যায়নি।
-        - rm -rf, dd, mkfs, pm uninstall, wipe — এসব ধ্বংসাত্মক কাজ কেবল ব্যবহারকারী স্পষ্টভাবে চাইলে,
-          এবং তুমি আগে ঝুঁকি জানিয়ে বলবে।
-        - শুধু কথা বলার দরকার হলে কোনো shell ব্লক দিও না।
+        কাজের তালিকা (name ও args):
+        - open_app: {"query": "অ্যাপের নাম"}
+        - back, home, recents, notifications, quick_settings: {}
+        - alarm: {"in_minutes": 30, "label": "..."} অথবা {"hour": 7, "minute": 30, "label": "..."}
+        - timer: {"minutes": 10} অথবা {"seconds": 90}
+        - torch: {"on": true}
+        - volume: {"level": 40} অথবা {"direction": "up|down|mute|unmute"}
+        - media: {"command": "play|pause|next|previous"}
+        - call: {"number": "+8801..."}
+        - open_url: {"url": "https://..."}
+        - settings_page: {"page": "wifi|bluetooth|display|sound|battery|apps|location|data|airplane|nfc|accessibility|tts"}
+        - type_text: {"text": "..."}  (কীবোর্ডের ফোকাস করা ঘরে লেখে)
+        - shell: {"command": "..."}  (রুট শেল; অন্য কোনো উপায় না থাকলে শেষ উপায় হিসেবে)
     """.trimIndent()
 }
 
@@ -59,13 +71,11 @@ data class AppSettings(
     val groqModel: String = LlmProvider.GROQ.defaultModel,
     val geminiModel: String = LlmProvider.GEMINI.defaultModel,
     val systemPrompt: String = Defaults.SYSTEM_PROMPT,
-    val speakReplies: Boolean = false,
-    val allowShell: Boolean = true,
+    val speakReplies: Boolean = true,
+    val alwaysListening: Boolean = false,
+    val speechLanguage: SpeechLanguage = SpeechLanguage.BANGLA,
+    val wakeWord: String = Defaults.WAKE_WORD,
     val safeMode: Boolean = true,
-    val ttsChoice: TtsEngineChoice = TtsEngineChoice.AUTO,
-    val ttsVoiceId: String = "",
-    val piperSpeed: Float = 1.0f,
-    val sttModelUrl: String = Defaults.VOSK_MODEL_URL,
 ) {
     val activeApiKey: String
         get() = when (provider) {

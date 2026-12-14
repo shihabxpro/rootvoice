@@ -24,6 +24,5 @@ android {
 dependencies {
     api(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.commons.compress)
     testImplementation(libs.junit)
 }

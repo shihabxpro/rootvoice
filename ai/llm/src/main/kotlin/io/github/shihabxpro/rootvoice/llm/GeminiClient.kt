@@ -48,8 +48,11 @@ class GeminiClient(
                 }
             }
             putJsonObject("generationConfig") {
-                put("temperature", 0.4)
-                put("maxOutputTokens", 2048)
+                put("temperature", 0.3)
+                put("maxOutputTokens", 1024)
+                // The assistant protocol is JSON-only; asking the API for it
+                // removes the "model added a friendly sentence" failure mode.
+                put("responseMimeType", "application/json")
             }
         }.toString()
 

@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -37,12 +36,10 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.GEMINI_MODEL] = next.geminiModel
             prefs[Keys.SYSTEM_PROMPT] = next.systemPrompt
             prefs[Keys.SPEAK_REPLIES] = next.speakReplies
-            prefs[Keys.ALLOW_SHELL] = next.allowShell
+            prefs[Keys.ALWAYS_LISTENING] = next.alwaysListening
+            prefs[Keys.SPEECH_LANGUAGE] = next.speechLanguage.tag
+            prefs[Keys.WAKE_WORD] = next.wakeWord
             prefs[Keys.SAFE_MODE] = next.safeMode
-            prefs[Keys.TTS_CHOICE] = next.ttsChoice.wireName
-            prefs[Keys.TTS_VOICE] = next.ttsVoiceId
-            prefs[Keys.PIPER_SPEED] = next.piperSpeed
-            prefs[Keys.STT_URL] = next.sttModelUrl
         }
     }
 
@@ -53,13 +50,11 @@ class SettingsRepository(private val context: Context) {
         groqModel = this[Keys.GROQ_MODEL] ?: LlmProvider.GROQ.defaultModel,
         geminiModel = retiredGemini(this[Keys.GEMINI_MODEL]),
         systemPrompt = this[Keys.SYSTEM_PROMPT] ?: Defaults.SYSTEM_PROMPT,
-        speakReplies = this[Keys.SPEAK_REPLIES] ?: false,
-        allowShell = this[Keys.ALLOW_SHELL] ?: true,
+        speakReplies = this[Keys.SPEAK_REPLIES] ?: true,
+        alwaysListening = this[Keys.ALWAYS_LISTENING] ?: false,
+        speechLanguage = SpeechLanguage.fromTag(this[Keys.SPEECH_LANGUAGE]),
+        wakeWord = this[Keys.WAKE_WORD]?.takeIf { it.isNotBlank() } ?: Defaults.WAKE_WORD,
         safeMode = this[Keys.SAFE_MODE] ?: true,
-        ttsChoice = TtsEngineChoice.fromWire(this[Keys.TTS_CHOICE]),
-        ttsVoiceId = this[Keys.TTS_VOICE].orEmpty(),
-        piperSpeed = this[Keys.PIPER_SPEED] ?: 1.0f,
-        sttModelUrl = this[Keys.STT_URL] ?: Defaults.VOSK_MODEL_URL,
     )
 
     /**
@@ -86,11 +81,9 @@ class SettingsRepository(private val context: Context) {
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
         val SYSTEM_PROMPT = stringPreferencesKey("system_prompt")
         val SPEAK_REPLIES = booleanPreferencesKey("speak_replies")
-        val ALLOW_SHELL = booleanPreferencesKey("allow_shell")
+        val ALWAYS_LISTENING = booleanPreferencesKey("always_listening")
+        val SPEECH_LANGUAGE = stringPreferencesKey("speech_language")
+        val WAKE_WORD = stringPreferencesKey("wake_word")
         val SAFE_MODE = booleanPreferencesKey("safe_mode")
-        val TTS_CHOICE = stringPreferencesKey("tts_choice")
-        val TTS_VOICE = stringPreferencesKey("tts_voice")
-        val PIPER_SPEED = floatPreferencesKey("piper_speed")
-        val STT_URL = stringPreferencesKey("stt_url")
     }
 }

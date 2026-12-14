@@ -1,421 +1,377 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.shihabxpro.rootvoice.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shihabxpro.rootvoice.data.LlmProvider
-import io.github.shihabxpro.rootvoice.data.TtsEngineChoice
+import io.github.shihabxpro.rootvoice.data.SpeechLanguage
 import io.github.shihabxpro.rootvoice.root.RootState
-import io.github.shihabxpro.rootvoice.ui.common.FieldLabel
-import io.github.shihabxpro.rootvoice.ui.common.LabelledRow
-import io.github.shihabxpro.rootvoice.ui.common.SectionCard
-import io.github.shihabxpro.rootvoice.ui.common.ThinProgress
-import io.github.shihabxpro.rootvoice.ui.theme.Ink
 
 @Composable
 fun SettingsScreen(
+    state: SettingsUi,
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
-    val state by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    var revealKey by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Ink.Background)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { SettingsHeader(onBack) }
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { viewModel.refreshPermissions() }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { viewModel.refreshPermissions() }
 
-        state.notice?.let { notice ->
-            item {
-                Text(
-                    text = notice,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Ink.Amber,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-        }
-
-        state.download?.let { download ->
-            item {
-                SectionCard(title = "চলছে") {
-                    ThinProgress(
-                        fraction = download.fraction,
-                        note = "${download.label} — ${download.note}",
-                    )
-                }
-            }
-        }
-
-        item { ModelSection(state, viewModel) }
-        item { VoiceSection(state, viewModel) }
-        item { SecuritySection(state, viewModel) }
-        item { DeviceSection(state, viewModel) }
-        item {
-            Text(
-                text = "API কী এই ডিভাইসের অ্যাপ-স্টোরেজেই থাকে; রুট থাকা অ্যাপ সেটি পড়তে পারে। " +
-                    "Piper ভয়েস শেরপা-অনএক্সের মাধ্যমে চলে, তাই লাইসেন্স আলাদা করে দেখে নিন।",
-                style = MaterialTheme.typography.bodySmall,
-                color = Ink.Muted.copy(alpha = 0.8f),
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-            )
-        }
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        snackbar.showSnackbar(message)
+        viewModel.consumeMessage()
     }
-}
 
-@Composable
-private fun SettingsHeader(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "←",
-            style = MaterialTheme.typography.titleLarge,
-            color = Ink.Muted,
-            fontFamily = FontFamily.Monospace,
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("সেটিংস") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "ফিরুন")
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = WindowInsets.safeDrawing,
+    ) { inner ->
+        if (!state.loaded) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(inner),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+            return@Scaffold
+        }
+
+        val draft = state.draft
+        val isGroq = draft.provider == LlmProvider.GROQ
+
+        Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { onBack() }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text("সেটিংস", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
-            Text(
-                "মডেল · কণ্ঠ · নিরাপত্তা",
-                style = MaterialTheme.typography.bodySmall,
-                color = Ink.Muted,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ModelSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    SectionCard(title = "মডেল") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProviderChip("Groq", state.provider == LlmProvider.GROQ) {
-                viewModel.onProviderChange(LlmProvider.GROQ)
-            }
-            ProviderChip("Gemini", state.provider == LlmProvider.GEMINI) {
-                viewModel.onProviderChange(LlmProvider.GEMINI)
-            }
-        }
-
-        when (state.provider) {
-            LlmProvider.GROQ -> {
-                SettingField(
-                    label = "GROQ API KEY",
-                    value = state.groqKey,
-                    onValueChange = viewModel::onGroqKeyChange,
-                    placeholder = "gsk_…",
-                    secret = true,
-                )
-                SettingField(
-                    label = "মডেল",
-                    value = state.groqModel,
-                    onValueChange = viewModel::onGroqModelChange,
-                    placeholder = LlmProvider.GROQ.defaultModel,
-                )
-            }
-
-            LlmProvider.GEMINI -> {
-                SettingField(
-                    label = "GEMINI API KEY",
-                    value = state.geminiKey,
-                    onValueChange = viewModel::onGeminiKeyChange,
-                    placeholder = "AIza…",
-                    secret = true,
-                )
-                SettingField(
-                    label = "মডেল",
-                    value = state.geminiModel,
-                    onValueChange = viewModel::onGeminiModelChange,
-                    placeholder = LlmProvider.GEMINI.defaultModel,
-                )
-            }
-        }
-
-        SettingField(
-            label = "সিস্টেম প্রম্পট",
-            value = state.systemPrompt,
-            onValueChange = viewModel::onSystemPromptChange,
-            placeholder = "তুমি …",
-            singleLine = false,
-            minLines = 4,
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = viewModel::save,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Ink.Signal,
-                    contentColor = Ink.OnSignal,
-                ),
-            ) {
-                Text("সংরক্ষণ", style = MaterialTheme.typography.labelLarge)
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                if (state.provider == LlmProvider.GROQ) "groq.com" else "ai.google.dev",
-                style = MaterialTheme.typography.labelSmall,
-                color = Ink.Muted,
-                fontFamily = FontFamily.Monospace,
-            )
-        }
-    }
-}
-
-@Composable
-private fun VoiceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    SectionCard(title = "কণ্ঠ ও কথা") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProviderChip("স্বয়ংক্রিয়", state.ttsChoice == TtsEngineChoice.AUTO) {
-                viewModel.onTtsChoiceChange(TtsEngineChoice.AUTO)
-            }
-            ProviderChip("Android", state.ttsChoice == TtsEngineChoice.ANDROID) {
-                viewModel.onTtsChoiceChange(TtsEngineChoice.ANDROID)
-            }
-            ProviderChip("Piper", state.ttsChoice == TtsEngineChoice.PIPER) {
-                viewModel.onTtsChoiceChange(TtsEngineChoice.PIPER)
-            }
-        }
-
-        Text(
-            text = "Piper অফলাইনে চলে, ইংরেজি ভয়েসে। বাংলা লেখা স্বয়ংক্রিয়ভাবে ফোনের নিজের কণ্ঠে যাবে।",
-            style = MaterialTheme.typography.bodySmall,
-            color = Ink.Muted,
-        )
-
-        viewModel.voices.forEach { voice ->
-            val installed = state.installedVoices.contains(voice.id)
-            val selected = state.ttsVoiceId == voice.id
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(
-                        1.dp,
-                        if (selected) Ink.Signal.copy(alpha = 0.5f) else Ink.Line,
-                        RoundedCornerShape(10.dp),
-                    )
-                    .background(if (selected) Ink.Signal.copy(alpha = 0.06f) else Ink.Background.copy(alpha = 0.35f))
-                    .clickable { if (installed) viewModel.onVoiceSelected(voice.id) }
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = voice.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Ink.Text,
-                        )
-                        Text(
-                            text = "${voice.sizeMb} MB · ${if (installed) "ইনস্টল করা" else "ইনস্টল করা নেই"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (installed) Ink.Signal else Ink.Muted,
-                            fontFamily = FontFamily.Monospace,
-                        )
-                    }
-                    if (installed) {
-                        TextButton(onClick = { viewModel.removeVoice(voice.id) }) {
-                            Text("মুছুন", style = MaterialTheme.typography.labelSmall, color = Ink.Muted)
-                        }
-                    } else {
-                        Button(
-                            onClick = { viewModel.downloadVoice(voice) },
-                            enabled = state.download == null,
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Ink.SurfaceHigh,
-                                contentColor = Ink.Text,
-                                disabledContainerColor = Ink.SurfaceHigh,
-                                disabledContentColor = Ink.Muted,
+                .fillMaxSize()
+                .padding(inner)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Section("মডেল") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    LlmProvider.entries.forEachIndexed { index, provider ->
+                        SegmentedButton(
+                            selected = draft.provider == provider,
+                            onClick = { viewModel.setProvider(provider) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = LlmProvider.entries.size,
                             ),
-                        ) {
-                            Text("ডাউনলোড", style = MaterialTheme.typography.labelSmall)
-                        }
+                            label = { Text(provider.label) },
+                        )
                     }
                 }
-            }
-        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FieldLabel("গতি — ${"%.1f".format(state.speed)}×")
-            Slider(
-                value = state.speed,
-                onValueChange = viewModel::onSpeedChange,
-                onValueChangeFinished = { viewModel.onSpeedChangeFinished(state.speed) },
-                valueRange = 0.5f..2.0f,
-                steps = 5,
-                colors = SliderDefaults.colors(
-                    thumbColor = Ink.Signal,
-                    activeTrackColor = Ink.Signal,
-                    inactiveTrackColor = Ink.SurfaceHigh,
-                    activeTickColor = Ink.Background,
-                    inactiveTickColor = Ink.Muted,
-                ),
+                OutlinedTextField(
+                    value = if (isGroq) draft.groqApiKey else draft.geminiApiKey,
+                    onValueChange = viewModel::setKey,
+                    label = { Text(if (isGroq) "Groq API কী" else "Gemini API কী") },
+                    placeholder = { Text(if (isGroq) "gsk_…" else "AIza…") },
+                    singleLine = true,
+                    visualTransformation = if (revealKey) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        TextButton(onClick = { revealKey = !revealKey }) {
+                            Text(if (revealKey) "লুকাও" else "দেখাও")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = if (isGroq) draft.groqModel else draft.geminiModel,
+                    onValueChange = viewModel::setModel,
+                    label = { Text("মডেল") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Button(onClick = viewModel::save, modifier = Modifier.fillMaxWidth()) {
+                    Text("সংরক্ষণ")
+                }
+
+                Text(
+                    text = "কী শুধু এই ফোনের অ্যাপ স্টোরেজে থাকে, কোডে বা রিপোতে যায় না।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Section("কণ্ঠ ও শোনা") {
+                SwitchRow(
+                    title = "সবসময় শুনবে",
+                    subtitle = "“${draft.wakeWord}” বললেই শুনব",
+                    checked = draft.alwaysListening,
+                    onCheckedChange = viewModel::setAlwaysListening,
+                )
+                HorizontalDivider()
+                SwitchRow(
+                    title = "উত্তর পড়ে শোনাবে",
+                    subtitle = "প্রতিটি উত্তর ফোনের নিজের কণ্ঠে",
+                    checked = draft.speakReplies,
+                    onCheckedChange = viewModel::setSpeakReplies,
+                )
+                HorizontalDivider()
+
+                Text("কথার ভাষা", style = MaterialTheme.typography.labelLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SpeechLanguage.entries.forEachIndexed { index, language ->
+                        SegmentedButton(
+                            selected = draft.speechLanguage == language,
+                            onClick = { viewModel.setLanguage(language) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = SpeechLanguage.entries.size,
+                            ),
+                            label = { Text(language.label) },
+                        )
+                    }
+                }
+
+                if (draft.alwaysListening) {
+                    OutlinedTextField(
+                        value = draft.wakeWord,
+                        onValueChange = viewModel::setWakeWord,
+                        label = { Text("ডাকার নাম") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = viewModel::testVoice,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("কণ্ঠ পরীক্ষা")
+                }
+
+                Text(
+                    text = "বাংলা কণ্ঠ না শোনালে ফোনের Text-to-speech সেটিংসে বাংলা ভয়েস ইনস্টল করো।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Section("অনুমতি") {
+                PermissionRow(
+                    title = "মাইক",
+                    status = if (state.micGranted) "অনুমতি আছে" else "কথা বলতে অনুমতি দরকার",
+                    granted = state.micGranted,
+                    actionLabel = if (state.micGranted) null else "অনুমতি",
+                    onAction = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                )
+                HorizontalDivider()
+
+                PermissionRow(
+                    title = "নোটিফিকেশন",
+                    status = if (state.notificationsGranted) "চালু" else "শোনা চালু থাকলে দেখানোর জন্য",
+                    granted = state.notificationsGranted,
+                    actionLabel = if (state.notificationsGranted) {
+                        null
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        "অনুমতি"
+                    } else {
+                        null
+                    },
+                    onAction = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                )
+                HorizontalDivider()
+
+                PermissionRow(
+                    title = "অ্যাক্সেসিবিলিটি",
+                    status = if (state.accessibility) {
+                        "চালু — ব্যাক, হোম, সাম্প্রতিক কাজ করবে"
+                    } else {
+                        "ব্যাক, হোম, সাম্প্রতিকের জন্য দরকার"
+                    },
+                    granted = state.accessibility,
+                    actionLabel = if (state.accessibility) "সেটিংস" else "চালু করো",
+                    onAction = {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                )
+                HorizontalDivider()
+
+                PermissionRow(
+                    title = "অন্য অ্যাপের উপরে",
+                    status = if (state.overlay) {
+                        "অনুমতি আছে"
+                    } else {
+                        "পেছন থেকে অ্যাপ খুলতে দরকার"
+                    },
+                    granted = state.overlay,
+                    actionLabel = if (state.overlay) null else "অনুমতি",
+                    onAction = {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                            }
+                        }
+                    },
+                )
+                HorizontalDivider()
+
+                val rootGranted = state.rootState == RootState.GRANTED
+                PermissionRow(
+                    title = "রুট",
+                    status = when (state.rootState) {
+                        RootState.GRANTED -> "আছে — শেল কমান্ড চলবে"
+                        RootState.DENIED -> "রুট ম্যানেজার অনুমতি দেয়নি"
+                        RootState.UNAVAILABLE -> "su পাওয়া যায়নি"
+                        RootState.UNKNOWN -> "যাচাই করা হয়নি"
+                    },
+                    granted = rootGranted,
+                    actionLabel = "যাচাই",
+                    onAction = viewModel::probeRoot,
+                )
+            }
+
+            Section("উন্নত") {
+                SwitchRow(
+                    title = "ধ্বংসাত্মক কমান্ড আটকাও",
+                    subtitle = "rm, dd, mkfs, pm uninstall ব্লক থাকবে",
+                    checked = draft.safeMode,
+                    onCheckedChange = viewModel::setSafeMode,
+                )
+                HorizontalDivider()
+                Text("সিস্টেম প্রম্পট", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(
+                    value = draft.systemPrompt,
+                    onValueChange = viewModel::setPrompt,
+                    minLines = 5,
+                    maxLines = 10,
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = viewModel::resetPrompt) {
+                    Text("ডিফল্ট প্রম্পটে ফেরাও")
+                }
+            }
+
+            Text(
+                text = "রুটভয়েস 2.0.0 · Android ${Build.VERSION.RELEASE}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             )
         }
+    }
+}
 
-        ToggleRow(
-            title = "উত্তর পড়ে শোনাও",
-            subtitle = "প্রতিটি উত্তর আসার পর কণ্ঠে শোনাবে",
-            checked = state.speakReplies,
-            onCheckedChange = viewModel::onSpeakRepliesChange,
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = viewModel::testVoice,
-                enabled = !state.busy,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Ink.SurfaceHigh,
-                    contentColor = Ink.Text,
-                ),
-            ) {
-                Text("কণ্ঠ পরীক্ষা", style = MaterialTheme.typography.labelSmall)
-            }
-        }
-
-        Spacer(Modifier.size(2.dp))
-        FieldLabel("VOSK STT")
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
         Text(
-            text = if (state.sttReady) "মডেল প্রস্তুত" else "মডেল ডাউনলোড করা হয়নি",
-            style = MaterialTheme.typography.bodySmall,
-            color = if (state.sttReady) Ink.Signal else Ink.Muted,
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )
-        SettingField(
-            label = "মডেল URL",
-            value = state.sttModelUrl,
-            onValueChange = viewModel::onSttUrlChange,
-            placeholder = "https://…/vosk-model.zip",
-        )
-        Button(
-            onClick = viewModel::downloadSttModel,
-            enabled = state.download == null,
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Ink.SurfaceHigh,
-                contentColor = Ink.Text,
-                disabledContainerColor = Ink.SurfaceHigh,
-                disabledContentColor = Ink.Muted,
-            ),
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                if (state.sttReady) "আবার ডাউনলোড" else "STT মডেল ডাউনলোড",
-                style = MaterialTheme.typography.labelSmall,
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
             )
         }
     }
 }
 
 @Composable
-private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    SectionCard(title = "নিরাপত্তা") {
-        ToggleRow(
-            title = "শেল কমান্ড প্রস্তাব",
-            subtitle = "মডেল ডিভাইসের কমান্ড দিতে পারবে",
-            checked = state.allowShell,
-            onCheckedChange = viewModel::onAllowShellChange,
-        )
-        ToggleRow(
-            title = "শুধু-পাঠ্য মোড",
-            subtitle = "পড়া-যাচাই কমান্ড ছাড়া বাকি সব আটকে দেয়",
-            checked = state.safeMode,
-            onCheckedChange = viewModel::onSafeModeChange,
-        )
-        Text(
-            text = "প্রতিটি কমান্ড চালানোর আগে অ্যাপ আলাদা অনুমতি চায় — টগল বন্ধ থাকলেও।",
-            style = MaterialTheme.typography.bodySmall,
-            color = Ink.Muted,
-        )
-    }
-}
-
-@Composable
-private fun DeviceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    SectionCard(title = "ডিভাইস") {
-        LabelledRow("রুট", rootLabel(state.rootState))
-        LabelledRow("প্যাকেজ", "io.github.shihabxpro.rootvoice")
-        LabelledRow("কণ্ঠ", state.ttsChoice.wireName)
-        LabelledRow("ভয়েস", state.ttsVoiceId.ifBlank { "—" })
-        TextButton(onClick = viewModel::checkRoot, contentPadding = PaddingValues(horizontal = 2.dp)) {
-            Text(
-                text = if (state.busy) "যাচাই হচ্ছে…" else "রুট যাচাই",
-                style = MaterialTheme.typography.labelSmall,
-                color = Ink.Signal,
-                fontFamily = FontFamily.Monospace,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProviderChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-        shape = RoundedCornerShape(8.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = Ink.SurfaceHigh,
-            labelColor = Ink.Muted,
-            selectedContainerColor = Ink.Signal.copy(alpha = 0.18f),
-            selectedLabelColor = Ink.Signal,
-        ),
-    )
-}
-
-@Composable
-private fun ToggleRow(
+private fun SwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -425,67 +381,46 @@ private fun ToggleRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                subtitle,
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Ink.Muted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Ink.OnSignal,
-                checkedTrackColor = Ink.Signal,
-                uncheckedThumbColor = Ink.Muted,
-                uncheckedTrackColor = Ink.SurfaceHigh,
-            ),
-        )
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
 @Composable
-private fun SettingField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    secret: Boolean = false,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
+private fun PermissionRow(
+    title: String,
+    status: String,
+    granted: Boolean,
+    actionLabel: String?,
+    onAction: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FieldLabel(label)
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = {
-                Text(placeholder, style = MaterialTheme.typography.bodySmall, color = Ink.Muted.copy(alpha = 0.6f))
-            },
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle = MaterialTheme.typography.bodyMedium,
-            singleLine = singleLine,
-            minLines = minLines,
-            shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Ink.Signal.copy(alpha = 0.7f),
-                unfocusedBorderColor = Ink.Line,
-                focusedTextColor = Ink.Text,
-                unfocusedTextColor = Ink.Text,
-                cursorColor = Ink.Signal,
-                focusedContainerColor = Ink.SurfaceHigh,
-                unfocusedContainerColor = Ink.SurfaceHigh,
-            ),
-        )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (granted) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+        if (actionLabel != null) {
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onAction) { Text(actionLabel) }
+        }
     }
-}
-
-private fun rootLabel(state: RootState): String = when (state) {
-    RootState.GRANTED -> "অনুমতি আছে"
-    RootState.DENIED -> "অনুমতি নেই"
-    RootState.UNAVAILABLE -> "su নেই"
-    RootState.UNKNOWN -> "যাচাই হয়নি"
 }
