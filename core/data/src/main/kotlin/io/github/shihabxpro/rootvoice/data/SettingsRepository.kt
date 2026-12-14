@@ -43,6 +43,28 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /**
+     * Runs once on the first launch of 2.x.
+     *
+     * Version 1 stored the language it spoke ("en-US") and the model it used
+     * ("gemini-3.8-flash"). Both are wrong for a Bengali voice assistant: the
+     * English voice reads Bengali replies as gibberish, and the big flash model
+     * takes half a minute per command. The redesign moves both to their new
+     * defaults exactly once, then respects whatever the user picks afterwards.
+     */
+    suspend fun migrateV2() {
+        context.settingsStore.edit { prefs ->
+            if (prefs[Keys.MIGRATED_V2] == true) return@edit
+            if (prefs[Keys.SPEECH_LANGUAGE] != null) {
+                prefs[Keys.SPEECH_LANGUAGE] = SpeechLanguage.BANGLA.tag
+            }
+            if (prefs[Keys.GEMINI_MODEL] in SLOW_GEMINI) {
+                prefs[Keys.GEMINI_MODEL] = LlmProvider.GEMINI.defaultModel
+            }
+            prefs[Keys.MIGRATED_V2] = true
+        }
+    }
+
     private fun Preferences.toSettings(): AppSettings = AppSettings(
         provider = LlmProvider.fromWire(this[Keys.PROVIDER]),
         groqApiKey = this[Keys.GROQ_KEY].orEmpty(),
@@ -73,6 +95,16 @@ class SettingsRepository(private val context: Context) {
         return if (retired) LlmProvider.GEMINI.defaultModel else stored
     }
 
+    /** Models that exist but are too slow to answer a spoken command. */
+    private val SLOW_GEMINI = setOf(
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-flash-latest",
+        "gemini-pro-latest",
+    )
+
     private object Keys {
         val PROVIDER = stringPreferencesKey("provider")
         val GROQ_KEY = stringPreferencesKey("groq_key")
@@ -85,5 +117,6 @@ class SettingsRepository(private val context: Context) {
         val SPEECH_LANGUAGE = stringPreferencesKey("speech_language")
         val WAKE_WORD = stringPreferencesKey("wake_word")
         val SAFE_MODE = booleanPreferencesKey("safe_mode")
+        val MIGRATED_V2 = booleanPreferencesKey("migrated_v2")
     }
 }

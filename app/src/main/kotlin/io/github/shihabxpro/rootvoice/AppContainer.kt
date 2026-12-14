@@ -9,6 +9,10 @@ import io.github.shihabxpro.rootvoice.data.SettingsRepository
 import io.github.shihabxpro.rootvoice.llm.LlmClient
 import io.github.shihabxpro.rootvoice.llm.LlmFactory
 import io.github.shihabxpro.rootvoice.root.RootShell
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Hand-rolled dependency graph. Keeping construction explicit means the CI
@@ -21,6 +25,12 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(appContext)
     val root = RootShell()
     val speech = SpeechOutput(appContext)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        scope.launch { settings.migrateV2() }
+    }
 
     val executor = ActionExecutor(
         context = appContext,

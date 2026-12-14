@@ -113,6 +113,14 @@ class AndroidVoice(
         if (wantListening) main.postDelayed(restartTask, delayMillis)
     }
 
+    /**
+     * A recognizer that keeps failing must not be restarted every second for
+     * hours: each failure doubles the wait up to half a minute, so a phone in
+     * a pocket with no microphone permission stops draining the battery.
+     */
+    private fun backoff(): Long =
+        (600L * errorStreak * errorStreak).coerceIn(600L, 30_000L)
+
     private fun report(message: String) {
         if (errorStreak <= 1) onError(message)
     }
@@ -145,7 +153,7 @@ class AndroidVoice(
 
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
                     recreate()
-                    scheduleRestart(600)
+                    scheduleRestart(backoff())
                 }
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
@@ -154,28 +162,37 @@ class AndroidVoice(
                     stop()
                 }
 
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+                -> {
+                    onState(VoiceState.ERROR)
+                    report("এই ফোনে বাংলা কথা চেনা নেই — Google অ্যাপে বাংলা ভয়েস ডাউনলোড করো")
+                    scheduleRestart(30_000L)
+                }
+
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
                 -> {
                     onState(VoiceState.ERROR)
                     report("কথা চিনতে ইন্টারনেট দরকার")
-                    if (wantListening && continuous) scheduleRestart(2_000) else stop()
+                    if (wantListening && continuous) scheduleRestart(backoff()) else stop()
                 }
 
                 SpeechRecognizer.ERROR_AUDIO -> {
                     onState(VoiceState.ERROR)
-                    scheduleRestart(1_000)
+                    scheduleRestart(backoff())
                 }
 
                 else -> {
                     onState(VoiceState.ERROR)
-                    if (wantListening && continuous) scheduleRestart(800) else stop()
+                    if (wantListening && continuous) scheduleRestart(backoff()) else stop()
                 }
             }
         }
 
         override fun onResults(results: Bundle?) {
             val text = best(results)
+            errorStreak = 0
             onState(VoiceState.IDLE)
             if (!text.isNullOrBlank()) onFinal(text)
             if (wantListening && continuous) scheduleRestart(260)

@@ -7,9 +7,11 @@ enum class LlmProvider(
     val label: String,
 ) {
     GROQ("groq", "llama-3.3-70b-versatile", "Groq"),
-    // Google retires flash models with a few months of notice; this is the
-    // model their 404 message currently points at.
-    GEMINI("gemini", "gemini-3.8-flash", "Gemini"),
+    // The full flash models answer a one-line command in 16–30 seconds and
+    // return 503 under load; the lite alias answers the same command in about
+    // a second, which is the difference between a usable assistant and a wait.
+    // Google rotates the alias, so it cannot be retired out from under us.
+    GEMINI("gemini", "gemini-flash-lite-latest", "Gemini"),
     ;
 
     companion object {
