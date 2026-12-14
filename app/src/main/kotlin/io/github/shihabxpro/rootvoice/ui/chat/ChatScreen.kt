@@ -67,6 +67,7 @@ fun ChatScreen(
     onDismissCommand: (Long) -> Unit,
     onSpeak: (String) -> Unit,
     onDismissBanner: () -> Unit,
+    onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Column(
@@ -104,6 +105,7 @@ fun ChatScreen(
                             onRunCommand = onRunCommand,
                             onDismissCommand = onDismissCommand,
                             onSpeak = onSpeak,
+                            onRetry = onRetry,
                         )
                     }
                     if (state.busy) {
@@ -260,6 +262,7 @@ private fun MessageRow(
     onRunCommand: (Long) -> Unit,
     onDismissCommand: (Long) -> Unit,
     onSpeak: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
     when (message.author) {
         Author.USER -> Row(
@@ -329,21 +332,35 @@ private fun MessageRow(
             }
         }
 
-        Author.SYSTEM -> Row(
+        Author.SYSTEM -> Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
                 .background(Ink.Surface)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Dot(Ink.Danger, size = 6)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = message.text,
-                style = MaterialTheme.typography.bodySmall,
-                color = Ink.Danger,
-            )
+            Row(verticalAlignment = Alignment.Top) {
+                Dot(Ink.Danger, size = 6)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink.Danger,
+                )
+            }
+            TextButton(
+                onClick = onRetry,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                modifier = Modifier.padding(start = 16.dp),
+            ) {
+                Text(
+                    text = "আবার চেষ্টা",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Ink.Signal,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
         }
     }
 }

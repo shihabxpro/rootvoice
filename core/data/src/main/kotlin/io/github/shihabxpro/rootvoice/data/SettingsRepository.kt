@@ -51,7 +51,7 @@ class SettingsRepository(private val context: Context) {
         groqApiKey = this[Keys.GROQ_KEY].orEmpty(),
         geminiApiKey = this[Keys.GEMINI_KEY].orEmpty(),
         groqModel = this[Keys.GROQ_MODEL] ?: LlmProvider.GROQ.defaultModel,
-        geminiModel = this[Keys.GEMINI_MODEL] ?: LlmProvider.GEMINI.defaultModel,
+        geminiModel = retiredGemini(this[Keys.GEMINI_MODEL]),
         systemPrompt = this[Keys.SYSTEM_PROMPT] ?: Defaults.SYSTEM_PROMPT,
         speakReplies = this[Keys.SPEAK_REPLIES] ?: false,
         allowShell = this[Keys.ALLOW_SHELL] ?: true,
@@ -61,6 +61,22 @@ class SettingsRepository(private val context: Context) {
         piperSpeed = this[Keys.PIPER_SPEED] ?: 1.0f,
         sttModelUrl = this[Keys.STT_URL] ?: Defaults.VOSK_MODEL_URL,
     )
+
+    /**
+     * Google answers a retired model with 404 and names the replacement, so a
+     * stored value that no longer exists is worse than the current default.
+     */
+    private fun retiredGemini(stored: String?): String {
+        if (stored.isNullOrBlank()) return LlmProvider.GEMINI.defaultModel
+        val retired = stored in setOf(
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-001",
+            "gemini-1.5-flash",
+            "gemini-1.5-flash-8b",
+            "gemini-1.5-pro",
+        )
+        return if (retired) LlmProvider.GEMINI.defaultModel else stored
+    }
 
     private object Keys {
         val PROVIDER = stringPreferencesKey("provider")

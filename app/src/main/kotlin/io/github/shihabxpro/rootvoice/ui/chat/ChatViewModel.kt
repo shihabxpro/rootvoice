@@ -20,6 +20,9 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
 
     private var nextId = 1L
 
+    /** Kept so the error card can offer an exact re-send. */
+    private var lastUserPrompt: String? = null
+
     init {
         viewModelScope.launch {
             container.settings.settings.collect { settings ->
@@ -61,9 +64,32 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
 
+        lastUserPrompt = text
         append(ChatMessageUi(id = nextId++, author = Author.USER, text = text))
         _ui.update { it.copy(input = "", busy = true) }
+        requestReply()
+    }
 
+    /** Re-run the last question when the provider was busy or the network blipped. */
+    fun retry() {
+        val state = _ui.value
+        if (state.busy || lastUserPrompt == null) return
+        if (!state.settings.isConfigured()) {
+            _ui.update { it.copy(banner = "API কী নেই — সেটিংসে গিয়ে কী যোগ করুন") }
+            return
+        }
+        _ui.update { current ->
+            val trimmed = current.messages.dropLastWhile { it.author == Author.SYSTEM }
+            current.copy(
+                messages = trimmed.ifEmpty { current.messages },
+                busy = true,
+                banner = null,
+            )
+        }
+        requestReply()
+    }
+
+    private fun requestReply() {
         viewModelScope.launch {
             try {
                 val client = container.llm(_ui.value.settings)
@@ -95,6 +121,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                         command = command,
                     ),
                 )
+                lastUserPrompt = null
                 if (_ui.value.settings.speakReplies) speak(prose)
             } catch (t: Throwable) {
                 append(

@@ -78,6 +78,7 @@ private fun RootVoiceNav(container: AppContainer) {
                 onDismissCommand = viewModel::dismissCommand,
                 onSpeak = viewModel::speak,
                 onDismissBanner = viewModel::dismissBanner,
+                onRetry = viewModel::retry,
                 onOpenSettings = {
                     viewModel.stopListening()
                     navController.navigate("settings")

@@ -3,7 +3,9 @@ package io.github.shihabxpro.rootvoice.data
 /** Which remote model provider answers the chat. */
 enum class LlmProvider(val wireName: String, val defaultModel: String) {
     GROQ("groq", "llama-3.3-70b-versatile"),
-    GEMINI("gemini", "gemini-2.0-flash"),
+    // google retires flash models with ~6 months of notice; this is the model
+    // their 404 message currently points at.
+    GEMINI("gemini", "gemini-3.8-flash"),
     ;
 
     companion object {
