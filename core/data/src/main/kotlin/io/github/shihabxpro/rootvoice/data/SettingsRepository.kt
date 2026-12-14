@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.GROQ_MODEL] = next.groqModel
             prefs[Keys.GEMINI_MODEL] = next.geminiModel
             prefs[Keys.SYSTEM_PROMPT] = next.systemPrompt
+            prefs[Keys.PROMPT_VERSION] = CURRENT_PROMPT_VERSION
             prefs[Keys.SPEAK_REPLIES] = next.speakReplies
             prefs[Keys.ALWAYS_LISTENING] = next.alwaysListening
             prefs[Keys.SPEECH_LANGUAGE] = next.speechLanguage.tag
@@ -63,9 +65,9 @@ class SettingsRepository(private val context: Context) {
             if (prefs[Keys.GEMINI_MODEL] in SLOW_GEMINI) {
                 prefs[Keys.GEMINI_MODEL] = LlmProvider.GEMINI.defaultModel
             }
-            val storedPrompt = prefs[Keys.SYSTEM_PROMPT]
-            if (storedPrompt != null && !storedPrompt.contains("\"action\"")) {
+            if ((prefs[Keys.PROMPT_VERSION] ?: 1) < CURRENT_PROMPT_VERSION) {
                 prefs[Keys.SYSTEM_PROMPT] = Defaults.SYSTEM_PROMPT
+                prefs[Keys.PROMPT_VERSION] = CURRENT_PROMPT_VERSION
             }
             prefs[Keys.MIGRATED_V2] = true
         }
@@ -77,13 +79,23 @@ class SettingsRepository(private val context: Context) {
         geminiApiKey = this[Keys.GEMINI_KEY].orEmpty(),
         groqModel = this[Keys.GROQ_MODEL] ?: LlmProvider.GROQ.defaultModel,
         geminiModel = retiredGemini(this[Keys.GEMINI_MODEL]),
-        systemPrompt = this[Keys.SYSTEM_PROMPT] ?: Defaults.SYSTEM_PROMPT,
+        systemPrompt = prompt(this[Keys.SYSTEM_PROMPT], this[Keys.PROMPT_VERSION]),
         speakReplies = this[Keys.SPEAK_REPLIES] ?: true,
         alwaysListening = this[Keys.ALWAYS_LISTENING] ?: false,
         speechLanguage = SpeechLanguage.fromTag(this[Keys.SPEECH_LANGUAGE]),
         wakeWord = this[Keys.WAKE_WORD]?.takeIf { it.isNotBlank() } ?: Defaults.WAKE_WORD,
         safeMode = this[Keys.SAFE_MODE] ?: true,
     )
+
+    /**
+     * A prompt saved before the action protocol existed asks for a different
+     * reply shape, which silently disables every action. Those are replaced by
+     * the current default; anything saved by 2.x is kept word for word.
+     */
+    private fun prompt(stored: String?, version: Int?): String {
+        if (version == null || version < CURRENT_PROMPT_VERSION) return Defaults.SYSTEM_PROMPT
+        return stored ?: Defaults.SYSTEM_PROMPT
+    }
 
     /**
      * Google answers a retired model with 404 and names the replacement, so a
@@ -111,6 +123,10 @@ class SettingsRepository(private val context: Context) {
         "gemini-pro-latest",
     )
 
+    private companion object {
+        const val CURRENT_PROMPT_VERSION = 2
+    }
+
     private object Keys {
         val PROVIDER = stringPreferencesKey("provider")
         val GROQ_KEY = stringPreferencesKey("groq_key")
@@ -124,5 +140,6 @@ class SettingsRepository(private val context: Context) {
         val WAKE_WORD = stringPreferencesKey("wake_word")
         val SAFE_MODE = booleanPreferencesKey("safe_mode")
         val MIGRATED_V2 = booleanPreferencesKey("migrated_v2")
+        val PROMPT_VERSION = intPreferencesKey("prompt_version")
     }
 }
