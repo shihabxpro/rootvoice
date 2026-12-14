@@ -31,7 +31,9 @@ android {
 
 dependencies {
     api(project(":core:data"))
-    implementation(libs.sherpa.onnx)
+    // `@aar` is required: the Ivy repo is artifact-only, so Gradle would
+    // otherwise look for sherpa-onnx-2.0.4.jar and 404 on the release asset.
+    implementation("k2fsa.sherpa:sherpa-onnx:${libs.versions.sherpaOnnx.get()}@aar")
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }
